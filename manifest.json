@@ -1,6 +1,6 @@
 {
-  "name": "Mi Parking",
-  "short_name": "Mi Parking",
+  "name": "Mi Parking - Prueba",
+  "short_name": "Parking Prueba",
   "description": "Control personal de alquileres, cobros y gastos de parking",
   "start_url": "./",
   "display": "standalone",

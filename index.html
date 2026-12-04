@@ -37,7 +37,7 @@ dialog::backdrop{background:#0b1728a8}.dialog-actions{display:flex;justify-conte
 </style>
 </head>
 <body>
-<header><h1>🚗 Mi Parking</h1><p>Control privado de alquileres, cobros y gastos</p></header>
+<header><h1>🚗 Mi Parking</h1><p>Control privado de alquileres, cobros y gastos</p><p style="margin-top:10px;padding:8px 10px;border-radius:10px;background:#fff2d6;color:#805400;font-weight:700">VERSIÓN DE PRUEBA · No modifica la aplicación principal</p></header>
 <main>
 <div class="stats">
  <div class="card stat"><small>Ingresos previstos / mes</small><strong id="expected">160 €</strong></div>
@@ -67,17 +67,27 @@ dialog::backdrop{background:#0b1728a8}.dialog-actions{display:flex;justify-conte
  <h2 id="dialogTitle">Editar plaza</h2>
  <form id="editForm">
   <label>Nombre del inquilino (opcional)</label><input id="tenant">
-  <div class="row"><div><label>Alquiler mensual (€)</label><input id="rent" type="number" min="0" step="0.01" required></div><div><label>Día de pago (1–31)</label><input id="due" type="number" min="1" max="31" required></div></div>
+  <div class="row"><div><label>Alquiler mensual (€)</label><input id="rent" type="number" min="0" step="0.01" required></div><div><label>Día orientativo de cobro (1–31)</label><input id="due" type="number" min="1" max="31" required></div></div>
   <label>Mes de cobro</label><select id="monthRule"><option value="current">Mes en curso</option><option value="next">Principio del mes siguiente</option></select>
   <div class="dialog-actions"><button type="button" class="secondary" id="cancelEdit">Cancelar</button><button type="submit">Guardar</button></div>
  </form>
 </dialog>
 <script>
 const defaults=[
- {name:"Plaza 1",tenant:"",rent:80,due:30,monthRule:"current",paidMonth:""},
- {name:"Plaza 2",tenant:"",rent:80,due:5,monthRule:"next",paidMonth:""}
+ {name:"Plaza 1",tenant:"Roger",rent:80,due:1,monthRule:"current",paidMonth:""},
+ {name:"Plaza 2",tenant:"José",rent:80,due:30,monthRule:"current",paidMonth:""}
 ];
 let data=JSON.parse(localStorage.getItem("miParking")||"null")||{spaces:defaults,expenses:[],payments:[]};
+// Primera actualización: añade los inquilinos y sus días orientativos sin borrar el historial.
+if(!Array.isArray(data.spaces)) data.spaces=defaults;
+if(data.spaces[0] && !data.spaces[0].tenant){
+ data.spaces[0].tenant="Roger"; data.spaces[0].due=1; data.spaces[0].monthRule="current";
+}
+if(data.spaces[1] && !data.spaces[1].tenant){
+ data.spaces[1].tenant="José"; data.spaces[1].due=30; data.spaces[1].monthRule="current";
+}
+if(!Array.isArray(data.expenses)) data.expenses=[];
+if(!Array.isArray(data.payments)) data.payments=[];
 let editing=0;
 const euro=n=>new Intl.NumberFormat("es-ES",{style:"currency",currency:"EUR"}).format(Number(n)||0);
 const monthKey=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}`;
@@ -96,8 +106,15 @@ function render(){
  document.getElementById("expected").textContent=euro(expected);
  document.getElementById("profit").textContent=euro(totalIn-totalOut);
  const expenses=document.getElementById("expenses");
- expenses.innerHTML=data.expenses.length?data.expenses.slice().reverse().map((e,i)=>`<div class="item"><div><strong>${esc(e.name)}</strong><small>${e.date} · ${e.space==='both'?'Ambas plazas':'Plaza '+(Number(e.space)+1)}</small></div><strong>${euro(e.amount)}</strong></div>`).join(""):'Todavía no hay gastos registrados.';
+ expenses.innerHTML=data.expenses.length?data.expenses.slice().reverse().map((e,i)=>`<div class="item"><div><strong>${esc(e.name)}</strong><small>${e.date} · ${e.space==='both'?'Ambas plazas':'Plaza '+(Number(e.space)+1)}</small></div><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end"><strong>${euro(e.amount)}</strong><button class="danger" onclick="deleteExpense(${data.expenses.length-1-i})" aria-label="Eliminar gasto">Eliminar</button></div></div>`).join(""):'Todavía no hay gastos registrados.';
  checkDue();
+}
+function deleteExpense(index){
+ if(!Number.isInteger(index)||index<0||index>=data.expenses.length)return;
+ const expense=data.expenses[index];
+ if(!confirm(`¿Seguro que quieres eliminar el gasto "${expense.name}" de ${euro(expense.amount)}?`))return;
+ data.expenses.splice(index,1);
+ save();
 }
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function markPaid(i){
@@ -105,7 +122,7 @@ function markPaid(i){
  s.paidMonth=key;
  data.payments.push({space:i,amount:Number(s.rent),date:now.toISOString().slice(0,10),month:key});
  save();
- alert(`${s.name}: ${euro(s.rent)} registrado como cobrado en mano.`);
+ alert(`${s.tenant||s.name}: ${euro(s.rent)} registrado como cobrado en mano.`);
 }
 function editSpace(i){
  editing=i;const s=data.spaces[i];
@@ -142,7 +159,7 @@ function checkDue(){
  data.spaces.forEach((s,i)=>{
   if(day===Number(s.due)&&s.paidMonth!==month){
    const key=`notice-${i}-${month}`;
-   if(!sessionStorage.getItem(key)){new Notification("Mi Parking: pago pendiente",{body:`${s.name}: recuerda cobrar ${euro(s.rent)}.`});sessionStorage.setItem(key,"1")}
+   if(!sessionStorage.getItem(key)){new Notification("Mi Parking: pago pendiente",{body:`${s.tenant||s.name}: recuerda cobrar ${euro(s.rent)}.`});sessionStorage.setItem(key,"1")}
   }
  });
 }

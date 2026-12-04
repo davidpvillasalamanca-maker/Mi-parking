@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#14243a">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<title>Mi Parking</title>
+<style>
+:root{--navy:#14243a;--blue:#245b91;--bg:#f3f6fa;--card:#fff;--muted:#66758a;--green:#16794b;--red:#b54747;--line:#e4eaf1}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:#182536;font:16px system-ui,-apple-system,Segoe UI,sans-serif}
+header{background:var(--navy);color:white;padding:22px 18px 26px;border-radius:0 0 22px 22px}
+header h1{margin:0;font-size:25px}header p{margin:5px 0 0;color:#d4deea;font-size:14px}
+main{max-width:760px;margin:auto;padding:16px}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-top:-4px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:15px;box-shadow:0 3px 12px #14243a08}
+.stat small,.muted{color:var(--muted)}.stat strong{display:block;font-size:25px;margin-top:4px}
+section{margin-top:17px}h2{font-size:18px;margin:0 0 10px}
+.parking{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.amount{font-size:25px;font-weight:750;margin:5px 0}
+.pill{display:inline-block;font-size:12px;padding:4px 9px;border-radius:99px;background:#fff2d6;color:#805400}
+.pill.paid{background:#e2f5eb;color:var(--green)}
+button{border:0;border-radius:11px;padding:11px 13px;background:var(--blue);color:white;font-weight:650;font-size:14px;cursor:pointer}
+button.secondary{background:#eaf0f6;color:#24374d}button.danger{background:#fff0f0;color:var(--red)}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+label{display:block;font-size:13px;color:var(--muted);margin:10px 0 5px}
+input,select{width:100%;padding:11px;border:1px solid #d5deea;border-radius:10px;background:white;font:inherit}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.item{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:11px 0;border-bottom:1px solid var(--line)}
+.item:last-child{border:0}.item strong{display:block}.item small{color:var(--muted)}
+.empty{color:var(--muted);font-size:14px;padding:8px 0}
+footer{color:var(--muted);font-size:12px;text-align:center;padding:24px 8px}
+dialog{border:0;border-radius:17px;padding:20px;width:min(92%,440px);box-shadow:0 15px 60px #0003}
+dialog::backdrop{background:#0b1728a8}.dialog-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:15px}
+@media(max-width:440px){.parking{grid-template-columns:1fr}.row{grid-template-columns:1fr 1fr}}
+</style>
+</head>
+<body>
+<header><h1>🚗 Mi Parking</h1><p>Control privado de alquileres, cobros y gastos</p></header>
+<main>
+<div class="stats">
+ <div class="card stat"><small>Ingresos previstos / mes</small><strong id="expected">160 €</strong></div>
+ <div class="card stat"><small>Beneficio acumulado</small><strong id="profit">0 €</strong></div>
+</div>
+<section><h2>Mis plazas</h2><div class="parking" id="spaces"></div></section>
+<section class="card">
+ <h2>Registrar un gasto</h2>
+ <form id="expenseForm">
+  <div class="row"><div><label>Concepto</label><input id="expenseName" placeholder="Ej. reparación" required></div><div><label>Importe (€)</label><input id="expenseAmount" type="number" min="0.01" step="0.01" required></div></div>
+  <div class="row"><div><label>Fecha</label><input id="expenseDate" type="date" required></div><div><label>Plaza</label><select id="expenseSpace"><option value="0">Plaza 1</option><option value="1">Plaza 2</option><option value="both">Ambas</option></select></div></div>
+  <div class="actions"><button type="submit">Guardar gasto</button></div>
+ </form>
+</section>
+<section class="card">
+ <h2>Historial de gastos</h2><div id="expenses" class="empty">Todavía no hay gastos registrados.</div>
+</section>
+<section class="card">
+ <h2>Recordatorios</h2>
+ <p class="muted" style="font-size:14px">Activa las notificaciones para recibir un aviso cuando abras la aplicación el día de cobro. El navegador no garantiza avisos automáticos si la aplicación está cerrada.</p>
+ <div class="actions"><button id="notify">Activar notificaciones</button><button class="secondary" id="export">Exportar copia de seguridad</button></div>
+ <label>Importar copia de seguridad</label><input type="file" id="import" accept="application/json">
+</section>
+<footer>Los datos se guardan en este dispositivo. Exporta una copia para no perderlos si cambias de móvil o navegador.</footer>
+</main>
+<dialog id="editDialog">
+ <h2 id="dialogTitle">Editar plaza</h2>
+ <form id="editForm">
+  <label>Nombre del inquilino (opcional)</label><input id="tenant">
+  <div class="row"><div><label>Alquiler mensual (€)</label><input id="rent" type="number" min="0" step="0.01" required></div><div><label>Día de pago (1–31)</label><input id="due" type="number" min="1" max="31" required></div></div>
+  <label>Mes de cobro</label><select id="monthRule"><option value="current">Mes en curso</option><option value="next">Principio del mes siguiente</option></select>
+  <div class="dialog-actions"><button type="button" class="secondary" id="cancelEdit">Cancelar</button><button type="submit">Guardar</button></div>
+ </form>
+</dialog>
+<script>
+const defaults=[
+ {name:"Plaza 1",tenant:"",rent:80,due:30,monthRule:"current",paidMonth:""},
+ {name:"Plaza 2",tenant:"",rent:80,due:5,monthRule:"next",paidMonth:""}
+];
+let data=JSON.parse(localStorage.getItem("miParking")||"null")||{spaces:defaults,expenses:[],payments:[]};
+let editing=0;
+const euro=n=>new Intl.NumberFormat("es-ES",{style:"currency",currency:"EUR"}).format(Number(n)||0);
+const monthKey=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}`;
+function save(){localStorage.setItem("miParking",JSON.stringify(data));render()}
+function render(){
+ const month=monthKey(new Date());
+ document.getElementById("spaces").innerHTML=data.spaces.map((s,i)=>{
+  const paid=s.paidMonth===month;
+  return `<div class="card"><div style="display:flex;justify-content:space-between;gap:8px"><strong>${s.name}</strong><span class="pill ${paid?'paid':''}">${paid?'Pagado':'Pendiente'}</span></div>
+  <div class="amount">${euro(s.rent)}</div><div class="muted" style="font-size:13px">${s.tenant?esc(s.tenant)+' · ':''}Pago ${s.monthRule==='next'?'a principios del mes siguiente':'antes de acabar el mes'} (día ${s.due})</div>
+  <div class="actions"><button onclick="markPaid(${i})">${paid?'Registrar otro pago':'Marcar pagado en mano'}</button><button class="secondary" onclick="editSpace(${i})">Editar</button></div></div>`;
+ }).join("");
+ const expected=data.spaces.reduce((a,s)=>a+Number(s.rent),0);
+ const totalIn=data.payments.reduce((a,p)=>a+Number(p.amount),0);
+ const totalOut=data.expenses.reduce((a,e)=>a+Number(e.amount),0);
+ document.getElementById("expected").textContent=euro(expected);
+ document.getElementById("profit").textContent=euro(totalIn-totalOut);
+ const expenses=document.getElementById("expenses");
+ expenses.innerHTML=data.expenses.length?data.expenses.slice().reverse().map((e,i)=>`<div class="item"><div><strong>${esc(e.name)}</strong><small>${e.date} · ${e.space==='both'?'Ambas plazas':'Plaza '+(Number(e.space)+1)}</small></div><strong>${euro(e.amount)}</strong></div>`).join(""):'Todavía no hay gastos registrados.';
+ checkDue();
+}
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function markPaid(i){
+ const s=data.spaces[i], now=new Date(), key=monthKey(now);
+ s.paidMonth=key;
+ data.payments.push({space:i,amount:Number(s.rent),date:now.toISOString().slice(0,10),month:key});
+ save();
+ alert(`${s.name}: ${euro(s.rent)} registrado como cobrado en mano.`);
+}
+function editSpace(i){
+ editing=i;const s=data.spaces[i];
+ document.getElementById("dialogTitle").textContent="Editar "+s.name;
+ document.getElementById("tenant").value=s.tenant;
+ document.getElementById("rent").value=s.rent;
+ document.getElementById("due").value=s.due;
+ document.getElementById("monthRule").value=s.monthRule;
+ document.getElementById("editDialog").showModal();
+}
+document.getElementById("editForm").onsubmit=e=>{
+ e.preventDefault();let s=data.spaces[editing];
+ s.tenant=document.getElementById("tenant").value.trim();
+ s.rent=Number(document.getElementById("rent").value);
+ s.due=Math.max(1,Math.min(31,Number(document.getElementById("due").value)));
+ s.monthRule=document.getElementById("monthRule").value;
+ document.getElementById("editDialog").close();save();
+};
+document.getElementById("cancelEdit").onclick=()=>document.getElementById("editDialog").close();
+document.getElementById("expenseDate").value=new Date().toISOString().slice(0,10);
+document.getElementById("expenseForm").onsubmit=e=>{
+ e.preventDefault();data.expenses.push({name:document.getElementById("expenseName").value.trim(),amount:Number(document.getElementById("expenseAmount").value),date:document.getElementById("expenseDate").value,space:document.getElementById("expenseSpace").value});
+ e.target.reset();document.getElementById("expenseDate").value=new Date().toISOString().slice(0,10);save();
+};
+document.getElementById("notify").onclick=async()=>{
+ if(!("Notification" in window)){alert("Este navegador no admite notificaciones.");return}
+ const p=await Notification.requestPermission();
+ alert(p==="granted"?"Notificaciones activadas. Te avisaremos al abrir la app el día de cobro.":"No se han concedido permisos de notificación.");
+ checkDue();
+};
+function checkDue(){
+ if(!("Notification" in window)||Notification.permission!=="granted")return;
+ const now=new Date(), day=now.getDate(), month=monthKey(now);
+ data.spaces.forEach((s,i)=>{
+  if(day===Number(s.due)&&s.paidMonth!==month){
+   const key=`notice-${i}-${month}`;
+   if(!sessionStorage.getItem(key)){new Notification("Mi Parking: pago pendiente",{body:`${s.name}: recuerda cobrar ${euro(s.rent)}.`});sessionStorage.setItem(key,"1")}
+  }
+ });
+}
+document.getElementById("export").onclick=()=>{
+ const blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"}),url=URL.createObjectURL(blob),a=document.createElement("a");
+ a.href=url;a.download="copia-mi-parking.json";a.click();URL.revokeObjectURL(url);
+};
+document.getElementById("import").onchange=async e=>{
+ const f=e.target.files[0];if(!f)return;
+ try{const d=JSON.parse(await f.text());if(!d.spaces||!d.expenses||!d.payments)throw Error();data=d;save();alert("Copia restaurada correctamente.");}
+ catch{alert("El archivo no parece una copia válida de Mi Parking.");}
+};
+if("serviceWorker" in navigator)navigator.serviceWorker.register("./sw.js").catch(()=>{});
+render();
+</script>
+</body></html>

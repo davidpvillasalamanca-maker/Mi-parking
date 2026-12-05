@@ -1,0 +1,9 @@
+MI PARKING - NUEVA VERSION
+
+Archivo principal: index.html
+
+Para probarlo: abre index.html con un navegador.
+Para publicarlo en GitHub Pages: sube index.html a la raiz del repositorio y confirma el cambio.
+
+Incluye calendario, ingresos en verde, gastos en rojo, edicion y eliminacion de cobros y gastos, historial, balance y copia de seguridad.
+Los datos se guardan en el navegador/dispositivo. Exporta una copia de seguridad antes de cambiar de dispositivo.
